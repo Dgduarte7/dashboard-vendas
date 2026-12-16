@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<!--
+  Dashboard de vendas — painel comercial com dados fictícios.
+  Arquivo único: HTML + CSS + JavaScript, com Three.js (CDN) só para o gráfico 3D.
+  Tema pela URL: sem nada = fundo animado escuro; #claro = fundo claro; #transparente = sem fundo.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Painel de vendas com valores fictícios: receita mensal em barras 3D, indicadores animados, meta anual, vendas por categoria, regiões, produtos e feed de pedidos.">
+<title>Dashboard de vendas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<!-- Escolhe o tema antes de desenhar a página (evita "piscar"): #claro, #transparente ou fundo animado -->
+<script>{const r=document.documentElement,h=location.hash;r.classList.add(h==="#claro"?"claro":h==="#transparente"||h==="#escuro"?"transp":"fundo")}</script>
+<!-- ================= ESTILOS ================= -->
+<style>
+:root{--blue:#3b82f6;--cyan:#38bdf8;--pur:#8b5cf6;--vio:#a855f7;--pink:#ff4fa3;
+--ink:#1b1250;--mut:#4a4680;--line:rgba(124,92,246,.32);--hi:rgba(255,255,255,.75);--soft:rgba(124,92,246,.09);--track:rgba(124,92,246,.15);--badge:#c2186b;--rk:rgba(139,92,246,.18);--ta:rgba(255,255,255,.35);--shd:rgba(90,60,200,.35);
+--pan:linear-gradient(135deg,rgba(255,255,255,.38),rgba(168,140,255,.12) 55%,rgba(59,130,246,.1))}
+:root.transp,:root.fundo{--ink:#f2f3ff;--mut:#c6c9f0;--line:rgba(255,255,255,.2);--hi:rgba(255,255,255,.3);--soft:rgba(255,255,255,.06);--track:rgba(255,255,255,.1);--badge:#ff8cc4;--rk:rgba(139,92,246,.32);--ta:rgba(0,0,0,.22);--shd:rgba(0,0,0,.45);--tsh:0 1px 2px rgba(10,5,40,.45);--pan:linear-gradient(135deg,rgba(52,38,140,.72),rgba(28,20,88,.74) 55%,rgba(18,34,110,.72))}
+:root.fundo{--pan:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.05) 60%,rgba(255,255,255,.09));--line:rgba(255,255,255,.24);--hi:rgba(255,255,255,.4);--soft:rgba(255,255,255,.08);--shd:rgba(5,0,30,.5)}
+*{box-sizing:border-box;min-width:0}
+html,body{background:transparent}
+html.fundo{background:#0b0a2e}
+/* Fundo animado: bolhas coloridas desfocadas que flutuam */
+.bg{display:none}
+.fundo .bg{display:block;position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(120% 80% at 0% 0%,#1e1b78,transparent 60%),radial-gradient(100% 90% at 100% 100%,#3b1675,transparent 60%),#0b0a2e}
+.bg i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.7;animation:flut 18s ease-in-out infinite alternate}
+.bg i:nth-child(1){width:48vw;height:48vw;left:-10vw;top:-12vw;background:#3b82f6}
+.bg i:nth-child(2){width:42vw;height:42vw;right:-8vw;top:18vh;background:#8b5cf6;animation-duration:23s;animation-direction:alternate-reverse}
+.bg i:nth-child(3){width:32vw;height:32vw;left:28vw;bottom:-12vw;background:#ff4fa3;opacity:.5;animation-duration:27s}
+.bg i:nth-child(4){width:22vw;height:22vw;left:8vw;top:55vh;background:#38bdf8;opacity:.4;animation-duration:31s;animation-direction:alternate-reverse}
+.fundo .live{color:#ffc2e0}
+@keyframes flut{to{transform:translate(9vw,8vh) scale(1.18)}}
+/* Tipografia base */
+body{margin:0;color:var(--ink);text-shadow:var(--tsh,none);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,b,.num{font-family:"Space Grotesk",Manrope,sans-serif}
+h1{font-size:clamp(28px,4.2vw,46px);line-height:1.05;margin:6px 0 8px;letter-spacing:-.02em}
+h2{font-size:18px;margin:0 0 4px;font-weight:700}
+p{margin:0}
+.mut{color:var(--mut);font-size:14px}
+.wrap{max-width:1240px;margin:auto;padding:20px 16px 40px;display:grid;gap:16px}
+.card{position:relative;background:var(--pan);border:1px solid var(--line);border-radius:22px;padding:20px;box-shadow:0 24px 60px -28px var(--shd),inset 0 1px 0 var(--hi),inset 1px 0 0 var(--hi);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);transform:perspective(1000px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .3s ease-out;animation:rise .9s cubic-bezier(.2,.8,.2,1) var(--d,0s) backwards;overflow:hidden}
+.card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(420px circle at var(--mx,50%) var(--my,-40%),rgba(255,79,163,.16),transparent 45%)}
+@keyframes rise{from{opacity:0;transform:perspective(1000px) rotateX(22deg) translateY(40px) scale(.96)}}
+.head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px;color:var(--mut);background:var(--soft)}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--pink);font-weight:700}
+.live::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--pink);box-shadow:0 0 0 0 rgba(255,79,163,.7);animation:ping 1.8s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 10px rgba(255,79,163,0)}100%{box-shadow:0 0 0 0 rgba(255,79,163,0)}}
+.kpis{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.kpi .num{display:block;font-size:clamp(28px,3vw,36px);font-weight:700;margin:6px 0 10px;letter-spacing:-.02em}
+.badge{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:rgba(255,79,163,.16);color:var(--badge);border:1px solid rgba(255,79,163,.4)}
+.spark{position:absolute;right:14px;bottom:14px;width:46%;height:52px}
+.spark path{stroke-dasharray:400;stroke-dashoffset:400;animation:draw 2s .6s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.row{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.row.a{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.row.b{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.side{display:grid;gap:16px}
+#c3dcard{display:flex;flex-direction:column}#c3d{position:relative;flex:1;min-height:380px;margin-top:8px;cursor:grab;touch-action:pan-y}
+#c3d:active{cursor:grabbing}
+#c3d canvas{display:block}
+.lbl{position:absolute;transform:translate(-50%,0);font-size:13px;color:var(--mut);pointer-events:none;white-space:nowrap}
+.val{position:absolute;transform:translate(-50%,-130%);font:700 14px "Space Grotesk",sans-serif;color:#fff;background:var(--pink);padding:3px 9px;border-radius:8px;pointer-events:none;white-space:nowrap;box-shadow:0 6px 20px rgba(255,79,163,.5)}
+.val.hov{background:var(--pur);color:#fff;box-shadow:0 6px 20px rgba(139,92,246,.5)}
+.gauge{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:center;margin-top:10px}
+.gauge svg{width:130px;height:130px;transform:rotate(-90deg)}
+.gauge circle{fill:none;stroke-width:14}
+.gauge .fg{stroke:url(#gg);stroke-linecap:round;stroke-dasharray:502.65;stroke-dashoffset:502.65;transition:stroke-dashoffset 2s cubic-bezier(.2,.8,.2,1)}
+.gwrap{position:relative}
+.gwrap b{position:absolute;inset:0;display:grid;place-items:center;font-size:28px}
+.feed{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.feed li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);animation:slide .6s cubic-bezier(.2,.8,.2,1)}
+.feed li:first-child{border-color:rgba(255,79,163,.5);background:rgba(255,79,163,.08)}
+.feed span{font-size:13px;color:var(--mut)}
+.feed b{font-size:15px}
+@keyframes slide{from{opacity:0;transform:translateX(30px) rotateY(-30deg)}}
+.stage{height:230px;perspective:700px;display:grid;place-items:center;position:relative;margin:4px 0}
+.pop{animation:pop 1.2s cubic-bezier(.2,1.4,.4,1) .4s backwards}
+@keyframes pop{from{transform:scale(.2);opacity:0}}
+.donut{width:200px;height:200px;position:relative;transform-style:preserve-3d;transform:rotateX(60deg);animation:spin 26s linear infinite}
+@keyframes spin{from{transform:rotateX(60deg) rotateZ(0)}to{transform:rotateX(60deg) rotateZ(360deg)}}
+.donut i{position:absolute;inset:0;border-radius:50%;-webkit-mask:radial-gradient(circle,transparent 53%,#000 54%);mask:radial-gradient(circle,transparent 53%,#000 54%)}
+.center{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none}
+.center{transform:translateY(-4px)}.center b{font-size:26px;line-height:1;}
+.center span{font-size:13px;line-height:1.2;color:var(--mut)}
+.legend{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:10px;font-size:15px;padding:4px 8px;border-radius:8px;cursor:default}
+.legend li:hover{background:var(--soft)}
+.legend i{width:12px;height:12px;border-radius:4px;flex:none}
+.legend em{margin-left:auto;font-style:normal;font-weight:700;font-family:"Space Grotesk",sans-serif}
+.bars{display:grid;gap:14px;margin-top:14px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:15px}
+.bar .t{height:14px;border-radius:99px;background:var(--track);overflow:hidden}
+.bar .f{height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--blue),var(--vio));box-shadow:0 0 16px rgba(139,92,246,.6);transition:width 1.6s cubic-bezier(.2,.8,.2,1)}
+.bar.top .f{background:linear-gradient(90deg,var(--vio),var(--pink));box-shadow:0 0 18px rgba(255,79,163,.7)}
+.bar em{font-style:normal;text-align:right;font-weight:700;font-family:"Space Grotesk",sans-serif}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--mut);font-weight:600;padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right;white-space:nowrap}
+.rk{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:var(--rk);font:700 13px "Space Grotesk",sans-serif}
+tr:first-child .rk{background:var(--pink);color:#fff}
+.sh{height:4px;border-radius:9px;margin-top:6px;background:linear-gradient(90deg,var(--cyan),var(--pur));width:0;transition:width 1.4s .3s ease-out}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:180px;margin:10px 0;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--ta);color:var(--ink);font:14px/1.5 ui-monospace,Consolas,monospace}
+button{font:700 15px Manrope,sans-serif;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;margin-right:8px}
+button.pri{background:linear-gradient(135deg,var(--pur),var(--pink));border-color:transparent;color:#fff}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.note{font-size:13px;color:var(--mut)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.spark path{stroke-dashoffset:0}}
+</style>
+</head>
+<body>
+<!-- ================= CONTEÚDO ================= -->
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<main class="wrap">
+
+<!-- Cabeçalho: título gerado a partir dos dados + filtros (visuais) -->
+<section class="card" style="--d:0s">
+  <div class="head">
+    <div>
+      <span class="live">Painel de vendas · 2026</span>
+      <h1 id="titulo">Receita de 2026 chega a R$ 4,82 mi, 18,4% acima de 2025</h1>
+      <p class="mut">Novembro e dezembro puxam o ano: as duas maiores receitas mensais. Valores fictícios, para demonstração.</p>
+    </div>
+    <div class="chips"><span class="chip">Jan – Dez 2026</span><span class="chip">Todas as lojas</span><span class="chip">R$ (BRL)</span></div>
+  </div>
+</section>
+
+<!-- Indicadores (KPIs): preenchidos pelo JavaScript com contagem animada -->
+<section class="kpis" id="kpis"></section>
+
+<!-- Linha 1: gráfico 3D da receita + meta anual + feed de pedidos -->
+<div class="row a">
+  <section class="card" style="--d:.35s">
+    <h2>Receita mensal em 3D</h2>
+    <p class="mut">Em R$ mil. Arraste para girar, passe o mouse sobre uma barra para ver o valor.</p>
+    <div id="c3d" role="img" aria-label="Gráfico 3D de barras da receita mensal"></div>
+  </section>
+  <div class="side">
+    <section class="card" style="--d:.45s">
+      <h2>Meta anual</h2>
+      <div class="gauge">
+        <div class="gwrap">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff4fa3"/></linearGradient></defs>
+            <circle cx="100" cy="100" r="80" style="stroke:var(--track)"/>
+            <circle class="fg" id="gfg" cx="100" cy="100" r="80"/>
+          </svg>
+          <b id="gpct">0%</b>
+        </div>
+        <p class="mut" id="gtxt"></p>
+      </div>
+    </section>
+    <section class="card" style="--d:.55s">
+      <h2>Últimos pedidos</h2>
+      <p class="note">Feed simulado, atualiza a cada 3 segundos</p>
+      <ul class="feed" id="feed"></ul>
+    </section>
+  </div>
+</div>
+
+<!-- Linha 2: categorias (anel 3D), regiões (barras) e ranking de produtos -->
+<div class="row b">
+  <section class="card" style="--d:.6s">
+    <h2>Vendas por categoria</h2>
+    <p class="mut">Participação na receita</p>
+    <div class="stage"><div class="pop"><div class="donut" id="donut"></div></div><div class="center"><b id="ctop"></b><span id="cname"></span></div></div>
+    <ul class="legend" id="legend"></ul>
+  </section>
+  <section class="card" style="--d:.7s">
+    <h2>Vendas por região</h2>
+    <p class="mut">Participação na receita</p>
+    <div class="bars" id="regioes"></div>
+  </section>
+  <section class="card" style="--d:.8s">
+    <h2>Produtos mais vendidos</h2>
+    <p class="mut">Por receita no ano</p>
+    <table><thead><tr><th>#</th><th>Produto</th><th class="n">Unid.</th><th class="n">Receita</th></tr></thead><tbody id="prods"></tbody></table>
+  </section>
+</div>
+
+<!-- Permite colar outro JSON para testar o painel com dados próprios -->
+<section class="card" style="--d:.9s">
+  <details>
+    <summary>Usar seus próprios dados</summary>
+    <p class="mut">Os números acima são fictícios. Cole aqui um JSON no mesmo formato (receita em R$ mil) e clique em Aplicar.</p>
+    <textarea id="dados" spellcheck="false" aria-label="Dados em JSON"></textarea>
+    <button class="pri" id="aplicar">Aplicar</button><button id="restaurar">Restaurar exemplo</button>
+    <p class="note" id="msg" role="status"></p>
+  </details>
+</section>
+
+</main>
+
+<!-- ================= SCRIPT ================= -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// Dados de exemplo (fictícios). Receita em R$ mil, um valor por mês.
+const EX={
+  meses:["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"],
+  receita:[312,298,345,361,378,392,401,415,428,446,512,532],
+  receitaAnoAnterior:4071,
+  pedidos:12486,pedidosAnoAnterior:11435,
+  conversao:3.7,conversaoAnoAnterior:3.3,
+  meta:5000,
+  categorias:[["Eletrônicos",38],["Moda",24],["Casa",18],["Beleza",12],["Outros",8]],
+  regioes:[["Sudeste",46],["Sul",21],["Nordeste",17],["Centro-Oeste",10],["Norte",6]],
+  produtos:[["Fone Pulse Pro",3120,842],["Smartwatch Orbit",1954,723],["Tênis Aero Run",2480,546],["Cafeteira Brisa",1610,402],["Kit Skin Glow",2905,291]]
+};
+// D = dados em uso (cópia do exemplo, para poder restaurar depois)
+let D=JSON.parse(JSON.stringify(EX));
+// Atalhos: seletor, preferência por menos movimento, escape de HTML e formatação em pt-BR
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(v,d=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const mil=v=>v>=1000?'R$ '+nf(v/1000,2)+' mi':'R$ '+nf(v)+' mil';
+const sum=a=>a.reduce((x,y)=>x+y,0);
+const pct=(a,b)=>(a/b-1)*100;
+const sign=v=>(v>=0?'+':'')+nf(v,1);
+
+// Anima um número de 0 até o valor final (easing cúbico); sem animação se o usuário preferir
+function count(el,to,fmt,ms=1700){
+  if(RM){el.textContent=fmt(to);return}
+  const t0=performance.now();
+  const step=t=>{const p=Math.min(1,(t-t0)/ms),e=1-(1-p)**3;el.textContent=fmt(to*e);if(p<1)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
+
+// Monta os 4 indicadores, o título do painel e o medidor da meta anual
+function kpis(){
+  const r=sum(D.receita),t=r*1000/D.pedidos,tp=D.receitaAnoAnterior*1000/D.pedidosAnoAnterior;
+  const items=[
+    ['Receita total',r,mil,sign(pct(r,D.receitaAnoAnterior))+'% vs 2025',true],
+    ['Pedidos',D.pedidos,v=>nf(v),sign(pct(D.pedidos,D.pedidosAnoAnterior))+'% vs 2025'],
+    ['Ticket médio',t,v=>'R$ '+nf(v),sign(pct(t,tp))+'% vs 2025'],
+    ['Taxa de conversão',D.conversao,v=>nf(v,1)+'%',sign(D.conversao-D.conversaoAnoAnterior)+' p.p. vs 2025']
+  ];
+  $('#kpis').innerHTML=items.map((k,i)=>`<div class="card kpi" style="--d:${.1+i*.08}s"><span class="mut">${k[0]}</span><span class="num">0</span><span class="badge">${esc(k[3])}</span>${k[4]?spark():''}</div>`).join('');
+  [...document.querySelectorAll('.kpi .num')].forEach((el,i)=>count(el,items[i][1],items[i][2]));
+  const g=r/D.meta*100,falta=D.meta-r;
+  $('#titulo').textContent=`Receita de 2026 chega a ${mil(r)}, ${nf(Math.abs(pct(r,D.receitaAnoAnterior)),1)}% ${r>=D.receitaAnoAnterior?'acima':'abaixo'} de 2025`;
+  $('#gtxt').innerHTML=`<b style="font-size:20px">${esc(mil(r))}</b><br>de ${esc(mil(D.meta))} previstos.<br>${falta>0?'Faltam '+esc(mil(falta)):'Meta batida'}`;
+  count($('#gpct'),g,v=>nf(v,1)+'%',2000);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>$('#gfg').style.strokeDashoffset=502.65*(1-Math.min(g,100)/100)));
+  tilt();
+}
+// Minigráfico de linha (SVG) da receita, usado no card de receita total
+function spark(){
+  const a=D.receita,mx=Math.max(...a),mn=Math.min(...a),w=200,h=52;
+  const pts=a.map((v,i)=>[i/(a.length-1)*w,h-4-(v-mn)/(mx-mn||1)*(h-8)]);
+  const d='M'+pts.map(p=>p.map(n=>n.toFixed(1)).join(',')).join('L');
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".6" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff4fa3"/></linearGradient></defs><path d="${d}" fill="none" stroke="url(#sg)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+// Paleta das categorias e funções que desenham anel, barras de região e tabela de produtos
+const CC=['#ff4fa3','#8b5cf6','#3b82f6','#38bdf8','#6d5bd0','#c084fc','#2563eb'];
+function categorias(){
+  const c=[...D.categorias].sort((a,b)=>b[1]-a[1]),tot=sum(c.map(x=>x[1]));
+  let acc=0;
+  const g='conic-gradient('+c.map((x,i)=>{const a=acc;acc+=x[1]/tot*360;return `${CC[i%CC.length]} ${a}deg ${acc}deg`}).join(',')+')';
+  $('#donut').innerHTML=Array.from({length:14},(_,i)=>`<i style="background:${g};transform:translateZ(${i*1.8}px);filter:brightness(${i==13?1.1:.35+i*.035})"></i>`).join('');
+  $('#ctop').textContent=nf(c[0][1]/tot*100)+'%';
+  $('#cname').textContent=c[0][0];
+  $('#legend').innerHTML=c.map((x,i)=>`<li data-i="${i}"><i style="background:${CC[i%CC.length]}"></i>${esc(x[0])}<em>${nf(x[1]/tot*100)}%</em></li>`).join('');
+  $('#legend').onmouseover=e=>{const li=e.target.closest('li');if(!li)return;const x=c[li.dataset.i];$('#ctop').textContent=nf(x[1]/tot*100)+'%';$('#cname').textContent=x[0]};
+  $('#legend').onmouseleave=()=>{$('#ctop').textContent=nf(c[0][1]/tot*100)+'%';$('#cname').textContent=c[0][0]};
+}
+function regioes(){
+  const r=[...D.regioes].sort((a,b)=>b[1]-a[1]),mx=r[0][1];
+  $('#regioes').innerHTML=r.map((x,i)=>`<div class="bar${i?'':' top'}"><span>${esc(x[0])}</span><div class="t"><div class="f" data-w="${x[1]/mx*100}"></div></div><em>${nf(x[1])}%</em></div>`).join('');
+  grow('#regioes .f');
+}
+function produtos(){
+  const p=[...D.produtos].sort((a,b)=>b[2]-a[2]),mx=p[0][2],r=sum(D.receita);
+  $('#prods').innerHTML=p.map((x,i)=>`<tr><td><span class="rk">${i+1}</span></td><td>${esc(x[0])}<div class="sh" data-w="${x[2]/mx*100}" title="${nf(x[2]/r*100,1)}% da receita"></div></td><td class="n">${nf(+x[1])}</td><td class="n">${esc(mil(+x[2]))}</td></tr>`).join('');
+  grow('#prods .sh');
+}
+// Anima as barras crescendo depois que a página aparece
+function grow(sel){
+  setTimeout(()=>document.querySelectorAll(sel).forEach(el=>el.style.width=el.dataset.w+'%'),RM?0:500);
+}
+
+// Feed simulado: a cada 3 s um pedido aleatório entra no topo da lista
+const cidades=['São Paulo','Curitiba','Recife','Porto Alegre','Belo Horizonte','Salvador','Goiânia','Manaus','Florianópolis','Fortaleza','Campinas','Belém'];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function pedido(){
+  const p=pick(D.produtos),preco=p[2]*1000/p[1],q=1+Math.floor(Math.random()*3),v=preco*q*(.9+Math.random()*.2);
+  const h=new Date().toLocaleTimeString('pt-BR');
+  const li=document.createElement('li');
+  li.innerHTML=`<b>${esc(p[0])}${q>1?' ×'+q:''}</b><b>R$ ${nf(v)}</b><span>${esc(pick(cidades))}</span><span>${h}</span>`;
+  const f=$('#feed');f.prepend(li);while(f.children.length>4)f.lastChild.remove();
+}
+
+// Efeito 3D: cards inclinam levemente seguindo o mouse
+function tilt(){
+  if(RM||matchMedia('(pointer: coarse)').matches)return;
+  document.querySelectorAll('.card').forEach(c=>{
+    if(c.dataset.t)return;c.dataset.t=1;
+    c.addEventListener('pointermove',e=>{
+      const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height,k=c.id==='c3dcard'?2:5;
+      c.style.setProperty('--ry',((x-.5)*k)+'deg');c.style.setProperty('--rx',((.5-y)*k)+'deg');
+      c.style.setProperty('--mx',x*100+'%');c.style.setProperty('--my',y*100+'%');
+    });
+    c.addEventListener('pointerleave',()=>{c.style.setProperty('--rx','0deg');c.style.setProperty('--ry','0deg');c.style.setProperty('--my','-40%')});
+  });
+}
+
+/* ---------- Gráfico 3D ---------- */
+// Barras 3D com Three.js: cena, câmera, luzes, uma barra por mês, arrastar para girar e
+// tooltip ao passar o mouse. Sem Three.js (CDN fora do ar), cai para barras simples em HTML.
+const box=$('#c3d');
+box.closest('.card').id='c3dcard';
+let build=()=>{};
+if(window.THREE){
+  const T=THREE;
+  const R=new T.WebGLRenderer({antialias:true,alpha:true});
+  R.setClearColor(0,0);R.setPixelRatio(Math.min(devicePixelRatio,2));
+  box.appendChild(R.domElement);
+  const S=new T.Scene(),C=new T.PerspectiveCamera(38,1,.1,100);
+  S.add(new T.AmbientLight(0x9aa0ff,.55));
+  const dl=new T.DirectionalLight(0xffffff,.85);dl.position.set(4,10,8);S.add(dl);
+  const pl=new T.PointLight(0xff4fa3,1.4,30);pl.position.set(-6,7,5);S.add(pl);
+  const bl=new T.PointLight(0x3b82f6,1.2,30);bl.position.set(7,3,6);S.add(bl);
+  const G=new T.Group();S.add(G);
+  const grid=new T.GridHelper(15,15,0x8b5cf6,0x3a3d9a);grid.material.transparent=true;grid.material.opacity=.4;G.add(grid);
+  const floor=new T.Mesh(new T.CircleGeometry(8,64),new T.MeshBasicMaterial({color:0x6d28d9,transparent:true,opacity:.12}));floor.rotation.x=-Math.PI/2;floor.position.y=-.01;G.add(floor);
+  let bars=[],labels=[],t0=0,top=-1,hov=-1;
+  const valTop=document.createElement('div');valTop.className='val';box.appendChild(valTop);
+  const valHov=document.createElement('div');valHov.className='val hov';valHov.hidden=true;box.appendChild(valHov);
+  const cA=new T.Color(0x38bdf8),cB=new T.Color(0x8b5cf6);
+  build=()=>{
+    bars.forEach(b=>{G.remove(b);b.geometry.dispose()});labels.forEach(l=>l.remove());
+    const a=D.receita,mx=Math.max(...a),n=a.length,sp=Math.min(1.1,12.6/n);
+    top=a.indexOf(mx);
+    bars=a.map((v,i)=>{
+      const geo=new T.BoxGeometry(sp*.6,1,sp*.6);geo.translate(0,.5,0);
+      const col=i===top?new T.Color(0xff4fa3):cA.clone().lerp(cB,i/(n-1||1));
+      const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.3,metalness:.35,roughness:.3,transparent:true,opacity:.95}));
+      m.add(new T.LineSegments(new T.EdgesGeometry(geo),new T.LineBasicMaterial({color:i===top?0xffc2e0:0xc4b5fd,transparent:true,opacity:.55})));
+      m.position.x=(i-(n-1)/2)*sp;m.scale.y=.001;m.userData={h:Math.max(.05,v/mx*5),v,i};
+      G.add(m);return m;
+    });
+    labels=D.meses.slice(0,n).map(t=>{const d=document.createElement('div');d.className='lbl';d.textContent=t;box.appendChild(d);return d});
+    valTop.textContent='R$ '+nf(mx)+' mil';
+    t0=performance.now();
+  };
+  build();
+  let w=1,h=1,drag=null,off=0,tiltX=0,spin=0;
+  const resize=()=>{w=box.clientWidth;h=box.clientHeight;R.setSize(w,h);C.aspect=w/h;const z=(w<520?22:w<760?17:13)*Math.max(.85,Math.min(1.15,(w/h)/1.9));C.position.set(0,z*.4,z);C.lookAt(0,1.9,0);C.updateProjectionMatrix()};
+  const ro=new ResizeObserver(resize);ro.observe(box);
+  const ray=new T.Raycaster(),mp=new T.Vector2();
+  box.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,o:off,t:tiltX}});
+  addEventListener('pointerup',()=>drag=null);
+  box.addEventListener('pointermove',e=>{
+    const r=box.getBoundingClientRect();
+    if(drag){off=drag.o+(e.clientX-drag.x)*.008;tiltX=Math.max(-.25,Math.min(.35,drag.t+(e.clientY-drag.y)*.004));return}
+    mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    ray.setFromCamera(mp,C);
+    const hit=ray.intersectObjects(bars,false)[0];
+    hov=hit?hit.object.userData.i:-1;
+  });
+  box.addEventListener('pointerleave',()=>hov=-1);
+  const v3=new T.Vector3();
+  const place=(el,x,y,z)=>{v3.set(x,y,z).applyMatrix4(G.matrixWorld).project(C);el.style.left=((v3.x+1)/2*w)+'px';el.style.top=((1-v3.y)/2*h)+'px'};
+  const loop=t=>{
+    if(!RM&&!drag)spin+=.0035;
+    G.rotation.y=off+(RM?-.18:Math.sin(spin)*.38-.1);
+    G.rotation.x=tiltX;
+    bars.forEach((b,i)=>{
+      const p=RM?1:Math.min(1,Math.max(0,(t-t0-150-i*90)/1000));
+      const e=p<1?1+2.2*(p-1)**3+1.2*(p-1)**2:1;
+      b.scale.y=Math.max(.001,b.userData.h*e);
+      b.material.emissiveIntensity+=((i===hov?.95:i===top?.55:.3)-b.material.emissiveIntensity)*.15;
+    });
+    G.updateMatrixWorld();
+    bars.forEach((b,i)=>place(labels[i],b.position.x,-.15,.9));
+    if(bars[top]){place(valTop,bars[top].position.x,bars[top].scale.y+.2,0);valTop.hidden=hov===top}
+    if(hov>-1){const b=bars[hov];valHov.hidden=false;valHov.textContent=D.meses[hov]+' · R$ '+nf(b.userData.v)+' mil';place(valHov,b.position.x,b.scale.y+.2,0)}else valHov.hidden=true;
+    pl.position.x=Math.sin(t*.0006)*7;
+    R.render(S,C);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}else{
+  build=()=>{const a=D.receita,mx=Math.max(...a);box.style.cssText='height:auto;cursor:default';box.innerHTML='<div class="bars">'+a.map((v,i)=>`<div class="bar${v===mx?' top':''}"><span>${esc(D.meses[i]||'')}</span><div class="t"><div class="f" data-w="${v/mx*100}"></div></div><em>${nf(v)}</em></div>`).join('')+'</div>';grow('#c3d .f')};
+  build();
+}
+
+// Desenha tudo; é chamada de novo quando o usuário aplica outro JSON
+function render(){kpis();categorias();regioes();produtos();build();}
+render();
+pedido();pedido();pedido();
+setInterval(pedido,3000);
+
+// Caixa "Usar seus próprios dados": valida o JSON antes de aplicar
+const ta=$('#dados');
+ta.value=JSON.stringify(EX,null,1);
+$('#aplicar').onclick=()=>{
+  try{
+    const d=JSON.parse(ta.value);
+    const ok=Array.isArray(d.receita)&&d.receita.length&&d.receita.every(n=>typeof n==='number')&&Array.isArray(d.meses)&&Array.isArray(d.categorias)&&Array.isArray(d.regioes)&&Array.isArray(d.produtos)&&d.produtos.length&&[d.pedidos,d.pedidosAnoAnterior,d.receitaAnoAnterior,d.conversao,d.conversaoAnoAnterior,d.meta].every(n=>typeof n==='number'&&n>0);
+    if(!ok)throw 0;
+    D=d;render();$('#msg').textContent='Dados aplicados.';
+  }catch(e){$('#msg').textContent='Não consegui ler esse JSON. Confira se ele segue o formato do exemplo.'}
+};
+$('#restaurar').onclick=()=>{D=JSON.parse(JSON.stringify(EX));ta.value=JSON.stringify(EX,null,1);render();$('#msg').textContent='Exemplo restaurado.'};
+}
+</script>
+</body>
+</html>
